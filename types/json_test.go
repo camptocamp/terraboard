@@ -158,6 +158,26 @@ func TestPlanStateOutputList(t *testing.T) {
 	}
 }
 
+func TestPlanStateOutputListNonStringValues(t *testing.T) {
+	for _, value := range []string{`true`, `9007199254740993`, `["us-east-1"]`, `{"enabled":false}`} {
+		t.Run(value, func(t *testing.T) {
+			var plan PlanModel
+			input := `{"planned_values":{"outputs":{"example":{"sensitive":true,"value":` + value + `}}}}`
+			if err := json.Unmarshal([]byte(input), &plan); err != nil {
+				t.Fatalf("failed to decode Terraform plan output: %v", err)
+			}
+
+			outputs := plan.PlanStateValue.PlanStateOutputs
+			if len(outputs) != 1 {
+				t.Fatalf("got %d outputs, want 1", len(outputs))
+			}
+			if out := outputs[0]; out.Name != "example" || !out.Sensitive || out.Value != value {
+				t.Errorf("got output (%q, %t, %q), want (%q, true, %q)", out.Name, out.Sensitive, out.Value, "example", value)
+			}
+		})
+	}
+}
+
 func TestPlanVariableList(t *testing.T) {
 	jsonPlanVariableList := `{
 		"s3_bucket_arn": {

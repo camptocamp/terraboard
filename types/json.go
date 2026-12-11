@@ -56,7 +56,10 @@ func (p *planVariableList) UnmarshalJSON(b []byte) error {
 }
 
 func (p *planStateOutputList) UnmarshalJSON(b []byte) error {
-	tmp := map[string]PlanStateOutput{}
+	var tmp map[string]struct {
+		PlanStateOutput
+		Value json.RawMessage `json:"value"`
+	}
 	err := json.Unmarshal(b, &tmp)
 	if err != nil {
 		return err
@@ -64,8 +67,17 @@ func (p *planStateOutputList) UnmarshalJSON(b []byte) error {
 
 	var list planStateOutputList
 	for key, value := range tmp {
-		value.Name = key
-		list = append(list, value)
+		output := value.PlanStateOutput
+		output.Name = key
+		if raw := string(value.Value); raw != "" && raw != "null" {
+			output.Value = raw
+			if raw[0] == '"' {
+				if err := json.Unmarshal(value.Value, &output.Value); err != nil {
+					return err
+				}
+			}
+		}
+		list = append(list, output)
 	}
 
 	*p = list
